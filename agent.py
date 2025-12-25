@@ -41,7 +41,18 @@ RESPONSE_WAV_FILE = "response.wav"
 conversation_history = []
 
 def create_wake_phrase_regex(wake_phrase: str) -> re.Pattern:
-    """Creates a regex pattern for the given wake phrase with optional punctuation/whitespace"""
+    """
+    Creates a flexible regular expression pattern to match a wake phrase in text.
+    
+    The pattern allows for optional punctuation and whitespace between words, making it
+    more robust for real-world speech recognition scenarios.
+    
+    Args:
+        wake_phrase (str): The wake phrase to create a pattern for (e.g., "meeting agent")
+        
+    Returns:
+        re.Pattern: A compiled regex pattern that matches the wake phrase with flexible spacing
+    """
     # Escape any special regex characters in the wake phrase
     escaped_phrase = re.escape(wake_phrase)
     # Split the escaped phrase into words and join with flexible whitespace/punctuation pattern
@@ -50,7 +61,16 @@ def create_wake_phrase_regex(wake_phrase: str) -> re.Pattern:
     return re.compile(pattern, re.IGNORECASE)
 
 def extract_question(transcribed_text: str, wake_phrase_regex: re.Pattern) -> str:
-    """Extracts the question part after the wake phrase if it exists."""
+    """
+    Extracts the question or command that follows the wake phrase in transcribed text.
+    
+    Args:
+        transcribed_text (str): The full transcribed text to search in
+        wake_phrase_regex (re.Pattern): The compiled regex pattern for the wake phrase
+        
+    Returns:
+        str: The extracted question/command after the wake phrase, or empty string if no wake phrase found
+    """
     match = wake_phrase_regex.search(transcribed_text)
     if match:
         # Get everything after the matched wake phrase and strip extra punctuation/spaces
@@ -59,7 +79,15 @@ def extract_question(transcribed_text: str, wake_phrase_regex: re.Pattern) -> st
     return ""
 
 def is_silence(audio_chunk):
-    """Check if the audio chunk is silence"""
+    """
+    Determines if an audio chunk contains silence based on amplitude threshold.
+    
+    Args:
+        audio_chunk (bytes): Raw audio data to analyze
+        
+    Returns:
+        bool: True if the audio chunk is considered silence, False otherwise
+    """
     try:
         data = np.frombuffer(audio_chunk, dtype=np.int16)
         amplitude = np.max(np.abs(data))
@@ -69,7 +97,21 @@ def is_silence(audio_chunk):
         return True
 
 def record_audio(device_index=None):
-    """Record audio until silence is detected"""
+    """
+    Records audio from the specified input device until silence is detected.
+    
+    Features:
+    - Tests audio input before recording
+    - Monitors audio levels for speech detection
+    - Stops recording after detecting silence for a specified duration
+    - Has a maximum recording duration safety limit
+    
+    Args:
+        device_index (int, optional): Index of the audio input device to use
+        
+    Returns:
+        bytes: Raw audio data recorded, or empty bytes if recording failed
+    """
     p = pyaudio.PyAudio()
     
     try:
@@ -152,7 +194,20 @@ def record_audio(device_index=None):
         p.terminate()
 
 def process_audio(audio_data):
-    """Process audio data using Whisper"""
+    """
+    Processes recorded audio data using OpenAI's Whisper model for speech-to-text transcription.
+    
+    The function:
+    - Saves audio data to a temporary WAV file
+    - Sends it to Whisper API for transcription
+    - Cleans up temporary files
+    
+    Args:
+        audio_data (bytes): Raw audio data to transcribe
+        
+    Returns:
+        str: Transcribed text, or empty string if processing failed
+    """
     if not audio_data:
         return ""
         
@@ -188,7 +243,22 @@ def process_audio(audio_data):
         return ""
 
 def generate_response(prompt_text: str) -> tuple:
-    """Generate text and audio response using GPT-4o"""
+    """
+    Generates both text and audio responses using OpenAI's GPT-4 and TTS services.
+    
+    The function:
+    - Generates text response using GPT-4
+    - Converts text to speech using OpenAI's TTS
+    - Handles audio format conversion from MP3 to WAV
+    
+    Args:
+        prompt_text (str): The user's question or command
+        
+    Returns:
+        tuple: (text_response: str, wav_file_path: str or None)
+            - text_response: The generated text response
+            - wav_file_path: Path to the generated audio file, or None if audio generation failed
+    """
     try:
         # First get the text response
         completion = client.chat.completions.create(
@@ -242,7 +312,17 @@ def generate_response(prompt_text: str) -> tuple:
         return "Sorry, I had an error generating a response.", None
 
 def play_audio(wav_file_path: str):
-    """Play a WAV file"""
+    """
+    Plays a WAV audio file through the system's default output device.
+    
+    Features:
+    - Verifies file existence
+    - Handles audio stream setup and cleanup
+    - Plays audio in chunks for memory efficiency
+    
+    Args:
+        wav_file_path (str): Path to the WAV file to play
+    """
     try:
         if not os.path.exists(wav_file_path):
             print(f"Audio file not found: {wav_file_path}")
@@ -290,6 +370,19 @@ def play_audio(wav_file_path: str):
         traceback.print_exc()
 
 def main():
+    """
+    Main function that runs the voice assistant application.
+    
+    Features:
+    - Lists and allows selection of audio input devices
+    - Configures wake phrase
+    - Runs continuous loop for:
+        - Recording audio
+        - Processing speech to text
+        - Detecting wake phrase
+        - Generating and playing responses
+    - Handles graceful shutdown
+    """
     p = pyaudio.PyAudio()
     
     # Enhanced device listing
